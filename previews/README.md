@@ -23,6 +23,8 @@ All clips below were rendered from the **unmodified upstream engine** with
 - `art-history-gallery.mp4` — 35 art styles, one continuous take (41 s)
 - `long-scroll.mp4` — Egypt → Monet bridge → 8-bit, character walks through (16 s)
 - `y1-kurzgesagt.gif` — 8 s GIF preview
+- `grammar-reel.mp4` — all 8 grammar clips back to back (~71 s)
+- `style-reel.mp4` — 12 style shorts back to back (~32 s)
 
 ## Styles (`styles/`, 2.5 s each, no year counter)
 
@@ -34,6 +36,13 @@ All clips below were rendered from the **unmodified upstream engine** with
 
 - `stills/style-grid.jpg` — 17 frames across the 35-style film
 - `stills/y1-grid.jpg` — 4 frames of the Kurzgesagt grammar film
+- `stills/grammar-sheet.jpg` — all 8 grammars, one labelled frame each
+- `stills/style-sheet.jpg` — 8 styles, one labelled frame each
+
+## Google Drive
+
+Same files are shared here (anyone with the link can view):
+<https://drive.google.com/drive/folders/1i2O9XME0sCHuxA9T7ZUfxAwusA-IB_Z3>
 
 ## Re-render
 
