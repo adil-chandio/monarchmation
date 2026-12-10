@@ -44,6 +44,23 @@ All clips below were rendered from the **unmodified upstream engine** with
 Same files are shared here (anyone with the link can view):
 <https://drive.google.com/drive/folders/1i2O9XME0sCHuxA9T7ZUfxAwusA-IB_Z3>
 
+SKYSNAP (40 s sci-fi film + style versions):
+<https://drive.google.com/drive/folders/1oDUHZYUGye5GfQ3B8wC-rKQ27ARguGg6>
+
+## SKYSNAP
+
+`skysnap/src/skysnap.js` draws the whole film in code (camera plot, 80-building city,
+ring, cable, agent silhouette, HUD). `skysnap/src/styles.js` is a style layer that
+repaints each frame — 35 looks over the same 40 s timeline.
+
+```bash
+cd huashu/scripts/engine
+export FFMPEG=/tmp/venv/lib/python3.11/site-packages/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v9.0.2
+node huashu-run.js --film demos/skysnap --out ../../previews/films/skysnap-master.mp4
+node huashu-run.js --film demos/skysnap --style vangogh --width 640 --fps 15 --crf 30 \
+     --out ../../previews/films/skysnap_styles/vangogh.mp4
+```
+
 ## Re-render
 
 ```sh

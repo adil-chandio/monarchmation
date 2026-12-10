@@ -203,8 +203,11 @@ const FILM_LIBS = ['lib/fonts.js', 'lib/util.js', 'lib/paint.js', 'lib/brush.js'
     let erasFile = 'eras.js';
     if (film && /^demos\/[a-z0-9_]+$/.test(film)) erasFile = `${film}/eras.js`;
     else if (film && /^[a-z0-9_]+$/.test(film)) erasFile = `eras_${film}.js`;
+    if (opt('width')) { W = +opt('width'); H = +opt('height', Math.round(W * 9 / 16)); }
+    global.FILM_SIZE = [W, H];
     const cv = makeCanvas(W, H); setCanvas('c', cv);
-    global.location.search = '?render=1' + (opt('width') ? `&w=${W}&h=${H}` : '');
+    global.location.search = '?render=1';
+    if (opt('style')) { const st = String(opt('style')); load('demos/skysnap/styles.js'); global.__STYLE = st; }
     load(erasFile);
     load('transitions.js');
     load('scenes/index.js');
@@ -222,7 +225,7 @@ const FILM_LIBS = ['lib/fonts.js', 'lib/util.js', 'lib/paint.js', 'lib/brush.js'
   });
   await Promise.all(pendingImages);
   if (spec) { DUR = spec.duration; FPS = +opt('fps', spec.fps || 30); }
-  else { const from = +opt('from', 0), to = +opt('to', global.__total); T0 = from; DUR = to - from; }
+  else { const from = +opt('from', 0), to = +opt('to', global.__total); T0 = from; DUR = to - from; if (opt('fps')) FPS = +opt('fps'); }
   console.log(`[run] ready  ${W}x${H} @${FPS}fps  dur=${DUR}s  ${spec ? 'grammar=' + spec.grammar : (solo ? 'solo=' + solo : 'film=' + (film || 'eras.js'))}`);
 
   const cv = docs['c'] && docs['c'].__cv;
