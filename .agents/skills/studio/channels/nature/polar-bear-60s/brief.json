@@ -1,0 +1,92 @@
+{
+  "project": "polar-bear-60s",
+  "channel": "nature",
+  "title": "Polar Bear vs The Ice Age — 60 s slice (cold open + hero stats)",
+  "kind": "scripted episode slice",
+  "source": {
+    "script": "SCRIPT-8MIN-POLAR-BEAR-vs-ICE-AGE.md",
+    "drive_id": "1akn14Xs9nmfcYhBEhYD-VwMYS8gbhcsm",
+    "sections_used": ["COLD OPEN 0:00-0:30", "HERO STATS 0:30-1:05 (trimmed)"],
+    "full_film_duration_s": 480,
+    "note": "This is minute one of a planned 480 s film. Nothing outside the script was invented: every number, species and verdict on screen is in the source document."
+  },
+  "format": {
+    "aspect": "16:9",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "duration_s": 60.0,
+    "frames": 1440,
+    "video": "H.264 High, yuv420p, CRF 20, faststart",
+    "audio": "AAC LC 192 kb/s stereo 48 kHz"
+  },
+  "grammar": {
+    "max_grammars": 2,
+    "spine": {"name": "y1 Kurzgesagt", "card": "references/动画语法/y1_kurzgesagt.md", "share": 0.84},
+    "accent": {"name": "y5 Kinetic Type", "card": "references/动画语法/y5_kinetic_type.md", "share": 0.11, "moments": 3},
+    "borrowed": [
+      {"name": "X-ray dive", "shots": 1, "window": "47.8-54.0"},
+      {"name": "t3 measurement chart", "card": "references/动画语法/t3_finance_chart.md", "shots": 1, "window": "33.2-36.4"}
+    ],
+    "rejected": {
+      "y2": "no evidence materials in the script",
+      "y3": "lesson pacing, wrong for a battle film",
+      "y4": "no first person",
+      "t1": "no-cut morph language fights a cut-heavy battle",
+      "t2": "template look",
+      "t3": "one chart only — borrowed as a device, never the spine",
+      "y6": "host + VO splits attention"
+    }
+  },
+  "palette": {
+    "ink": "#04080F",
+    "navy": "#071426",
+    "ice": "#CFE9F5",
+    "cyan": "#35C7E8",
+    "gold": "#F2B33D",
+    "gold_light": "#FFE29E",
+    "bone": "#F5F1E6",
+    "gold_rule": "gold is used ONLY for stats and verdicts"
+  },
+  "look_rules": [
+    "silhouette first, one key light from upper-left, rim light only (no lit faces)",
+    "one world / one horizon at y=800 for 14 of 16 shots",
+    "rim light is a mask difference, never a drawn outline",
+    "zero gore in this minute",
+    "all captions inside safe margins"
+  ],
+  "voice": {"voice_id": "voice-00", "language": "en-US", "timbre": "masculine narration", "clips": 7, "speech_s": 41.51},
+  "voice_placement_s": {"v1": 0.6, "v2": 4.4, "v3": 12.4, "v4": 18.9, "v5": 26.2, "v6": 39.2, "v7": 47.7},
+  "audio_events": [
+    {"t": 0.02, "type": "low impact + wind", "note": "cold open"},
+    {"t": 22.6, "type": "title impact", "note": "gold title slam"},
+    {"t": 54.0, "type": "verdict impact", "note": "BUT ALIVE IS THE PROBLEM"}
+  ],
+  "shots": [
+    {"i": 1, "start": 0.0, "end": 4.4, "name": "white-out", "type": "world", "camera": "static"},
+    {"i": 2, "start": 4.4, "end": 9.8, "name": "the question", "type": "kinetic_type", "camera": "static", "text": "COULD A POLAR BEAR / BEAT EVERY / ICE AGE PREDATOR?"},
+    {"i": 3, "start": 9.8, "end": 13.2, "name": "talon", "type": "silhouette", "camera": "slow push", "text": "01/03 MEGATHERIUM 12 FT"},
+    {"i": 4, "start": 13.2, "end": 16.0, "name": "tail mace", "type": "silhouette", "camera": "static", "text": "02/03 DOEDICURUS 4,000 LB"},
+    {"i": 5, "start": 16.0, "end": 18.9, "name": "spears", "type": "silhouette", "camera": "static", "text": "03/03 HOMO SAPIENS 6 HUNTERS"},
+    {"i": 6, "start": 18.9, "end": 22.6, "name": "emerge", "type": "subject", "camera": "pull back"},
+    {"i": 7, "start": 22.6, "end": 25.4, "name": "title", "type": "kinetic_type", "camera": "shake", "text": "POLAR BEAR / vs / THE ICE AGE"},
+    {"i": 8, "start": 25.4, "end": 30.0, "name": "walk", "type": "subject", "camera": "lateral"},
+    {"i": 9, "start": 30.0, "end": 33.2, "name": "1,100 lb", "type": "stat", "camera": "static", "text": "1,100 POUNDS", "gold": true},
+    {"i": 10, "start": 33.2, "end": 36.4, "name": "10 ft", "type": "measurement", "camera": "static", "text": "10 FEET", "gold": true},
+    {"i": 11, "start": 36.4, "end": 39.4, "name": "paw print", "type": "top_down_insert", "camera": "top down", "text": "2 INCHES"},
+    {"i": 12, "start": 39.4, "end": 44.2, "name": "swim", "type": "subject", "camera": "track", "text": "400 MILES"},
+    {"i": 13, "start": 44.2, "end": 47.8, "name": "swim close", "type": "subject", "camera": "push 1.34x"},
+    {"i": 14, "start": 47.8, "end": 54.0, "name": "x-ray forearm", "type": "xray_dive", "camera": "scan wipe", "text": "X-RAY · FORELIMB / 2 INCHES", "gold": true},
+    {"i": 15, "start": 54.0, "end": 57.0, "name": "verdict", "type": "kinetic_type", "camera": "shake", "text": "BUT ALIVE / IS THE PROBLEM", "gold": true},
+    {"i": 16, "start": 57.0, "end": 60.0, "name": "black", "type": "outro", "camera": "static"}
+  ],
+  "files": {
+    "renderer": "code/render_bear.py",
+    "audio": "code/audio_60s.py",
+    "contact_sheet": "code/sheet.py",
+    "master": "output/polar-bear-60s.mp4",
+    "audio_mix": "output/audio.wav",
+    "vo": "output/vo/v1...v7.mp3",
+    "qa": "qa/"
+  }
+}
