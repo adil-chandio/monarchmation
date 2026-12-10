@@ -1,5 +1,7 @@
 # huashu-art-motion — rendered samples
 
+Open **`index.html`** (or the live preview on port 8080) for the same list with players.
+
 All clips below were rendered from the **unmodified upstream engine** with
 `huashu/scripts/engine/huashu-run.js` (Node + skia-canvas + ffmpeg), no Chromium.
 

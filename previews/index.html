@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>huashu-art-motion · rendered samples</title>
+<style>
+  :root { --bg:#0c0d10; --card:#15171c; --line:#262a32; --ink:#eef1f5; --sub:#98a1ad; --accent:#f2b33d; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { padding:48px 32px 24px; max-width:1280px; margin:0 auto; }
+  h1 { margin:0 0 8px; font-size:32px; letter-spacing:-.5px; }
+  h1 small { color:var(--sub); font-weight:400; font-size:15px; display:block; margin-top:8px; }
+  .pill { display:inline-block; padding:2px 10px; border:1px solid var(--line); border-radius:999px; color:var(--sub); font-size:12px; margin-right:6px; }
+  main { max-width:1280px; margin:0 auto; padding:0 32px 96px; }
+  section { margin:56px 0 0; }
+  h2 { font-size:19px; margin:0 0 4px; }
+  .hint { color:var(--sub); font-size:13px; margin:0 0 20px; }
+  .grid { display:grid; gap:18px; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .card video, .card img { width:100%; display:block; background:#000; }
+  .card .body { padding:12px 14px 14px; }
+  .card b { font-size:14px; }
+  .card code { color:var(--accent); font-size:12px; }
+  .card p { margin:6px 0 0; color:var(--sub); font-size:12.5px; }
+  .wide { grid-column:1/-1; }
+  footer { color:var(--sub); font-size:12.5px; border-top:1px solid var(--line); padding:24px 32px 64px; max-width:1280px; margin:0 auto; }
+  footer a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>huashu-art-motion · rendered here
+    <small>Every clip below came out of the <b>unmodified upstream engine</b> through
+      <code>huashu/scripts/engine/huashu-run.js</code> (Node + skia-canvas + ffmpeg) — no Chromium, no browser.</small>
+  </h1>
+  <div>
+    <span class="pill">9 grammars</span><span class="pill">35 art styles</span>
+    <span class="pill">1920×1080 @30fps</span><span class="pill">rendered offline</span>
+  </div>
+</header>
+
+<main>
+<section>
+  <h2>Films</h2>
+  <p class="hint">Full pieces, one continuous render each.</p>
+  <div class="grid">
+    <div class="card wide">
+      <video src="films/art-history-gallery.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Cave → 2026 · 35 art styles</b> <code>41 s</code>
+        <p>One girl, one cat, one table travelling through 40,000 years of art history. Every era is drawn and animated in code (brush flow fields, halftone, mosaic, gold foil, pixels…).</p></div>
+    </div>
+    <div class="card wide">
+      <video src="films/long-scroll.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Long scroll — Egypt → Monet bridge → 8-bit</b> <code>16 s</code>
+        <p>Character walks right through three worlds; style swaps at every boundary.</p></div>
+    </div>
+    <div class="card">
+      <img src="films/y1-kurzgesagt.gif" alt="Kurzgesagt demo film">
+      <div class="body"><b>Kurzgesagt demo film</b> <code>gif · 8 s</code>
+        <p>Glowing scale world, camera travels between an object and what is inside it.</p></div>
+    </div>
+    <div class="card">
+      <img src="stills/style-grid.jpg" alt="17 frames across the 35-style film">
+      <div class="body"><b>35 styles in one grid</b> <code>jpg</code>
+        <p>Sampled frames — cave, Roman mosaic, shadow puppet, Renaissance, pointillism, Bauhaus, pop, dots, Haring, Shinkai…</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>The 9 grammars</h2>
+  <p class="hint">Each is a JSON spec (or an upstream demo film) rendered to the exact duration. These are the building blocks for narrated explainers.</p>
+  <div class="grid">
+    <div class="card"><video src="grammars/t1_3b1b.mp4" controls preload="metadata"></video>
+      <div class="body"><b>t1 · 3Blue1Brown</b> <code>10 s</code><p>Black canvas, one object at a time, concepts morph into each other.</p></div></div>
+    <div class="card"><video src="grammars/t2_keynote_ui.mp4" controls preload="metadata"></video>
+      <div class="body"><b>t2 · Keynote / product UI</b> <code>10 s</code><p>Full-bleed screenshot, push-in to the detail, glass cards, big number.</p></div></div>
+    <div class="card"><video src="grammars/t3_finance_chart.mp4" controls preload="metadata"></video>
+      <div class="body"><b>t3 · Finance chart</b> <code>7 s</code><p>Economist layout: axes first, bars grow from zero, one highlight.</p></div></div>
+    <div class="card"><video src="grammars/y1_kurzgesagt.mp4" controls preload="metadata"></video>
+      <div class="body"><b>y1 · Kurzgesagt</b> <code>8 s</code><p>Flat shapes, glowing world, scale transitions between centre object and satellites.</p></div></div>
+    <div class="card"><video src="grammars/y2_vox.mp4" controls preload="metadata"></video>
+      <div class="body"><b>y2 · Vox collage</b> <code>9 s</code><p>Evidence pinned on a desk: paper, tape, red string, torn labels, 12 fps steps.</p></div></div>
+    <div class="card"><video src="grammars/y3_whiteboard.mp4" controls preload="metadata"></video>
+      <div class="body"><b>y3 · Whiteboard (RSA)</b> <code>10 s</code><p>Written while narrated, camera pans the board, chalk palette.</p></div></div>
+    <div class="card"><video src="grammars/y4_storytime.mp4" controls preload="metadata"></video>
+      <div class="body"><b>y4 · Storytime</b> <code>9 s</code><p>Reaction close-up, insert shot of the screen, “3000行” slams in. (Upstream demo film — the parameterised clip needs AI character frames.)</p></div></div>
+    <div class="card"><video src="grammars/y5_kinetic_type.mp4" controls preload="metadata"></video>
+      <div class="body"><b>y5 · Kinetic type</b> <code>7.5 s</code><p>Words land on the beat, one focus at a time, big numeral counting up.</p></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Art styles (2.5–3 s clips)</h2>
+  <p class="hint">Rendered straight from <code>scenes/*.js</code> via <code>--solo</code>, year counter off.</p>
+  <div class="grid">
+    <div class="card"><video src="styles/09_postimp.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Van Gogh</b> <code>09_postimp</code><p>Flow-field brushstrokes, starry vortex, lamp halo.</p></div></div>
+    <div class="card"><video src="styles/05_gothic.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Gothic illumination</b> <code>05_gothic</code><p>Per-pixel gold foil, vines and mice moving on parchment.</p></div></div>
+    <div class="card"><video src="styles/12_bauhaus.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Bauhaus</b> <code>12_bauhaus</code><p>Pure geometry, Mondrian cells recolour, rotating pointers.</p></div></div>
+    <div class="card"><video src="styles/13_pop.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Pop art</b> <code>13_pop</code><p>Ben-Day dots, Warhol 4-panel, comic sound-effect frame.</p></div></div>
+    <div class="card"><video src="styles/14_8bit.mp4" controls preload="metadata"></video>
+      <div class="body"><b>8-bit</b> <code>14_8bit</code><p>240×135 pixel buffer, 14-colour palette, HUD hearts.</p></div></div>
+    <div class="card"><video src="styles/20_dunhuang.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Dunhuang murals</b> <code>20_dunhuang</code><p>Mineral colours on earth red, flaking, apsara ribbons.</p></div></div>
+    <div class="card"><video src="styles/21_kusama.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Kusama dots</b> <code>21_kusama</code><p>Hand-drawn circles pulsing on a hex grid, infinity room.</p></div></div>
+    <div class="card"><video src="styles/24_hopper.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Hopper</b> <code>24_hopper</code><p>Hard-edged light blocks sliding across the room.</p></div></div>
+    <div class="card"><video src="styles/26_vaporwave.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Vaporwave</b> <code>26_vaporwave</code><p>Neon grid, sun bars, VHS chroma split.</p></div></div>
+    <div class="card"><video src="styles/30_matisse.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Matisse cut-outs</b> <code>30_matisse</code><p>Scissor edges, pinned paper shadows, flat saturated gouache.</p></div></div>
+    <div class="card"><video src="styles/31_haring.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Keith Haring</b> <code>31_haring</code><p>Thick black line, dancers cut at 8 fps to the beat.</p></div></div>
+    <div class="card"><video src="styles/34_shadowpuppet.mp4" controls preload="metadata"></video>
+      <div class="body"><b>Chinese shadow puppet</b> <code>34_shadowpuppet</code><p>Translucent leather, riveted joints, lamp behind the screen.</p></div></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  Upstream: <a href="https://github.com/alchaincyf/huashu-art-motion">alchaincyf/huashu-art-motion</a> (MIT code &amp; docs; fonts OFL).
+  Rendered with the repo’s browser-free runner; <code>ctx.filter</code> blur is a no-op in the skia backend, so
+  blur-heavy shots look slightly crisper than the Chromium output.
+  Re-render everything with <code>bash huashu/build-previews.sh --gif</code>.
+</footer>
+</body>
+</html>
