@@ -1,0 +1,12 @@
+{
+  "name": "huashu-art-motion-runner",
+  "private": true,
+  "version": "1.3.1",
+  "description": "Headless (no-Chromium) runner for the vendored huashu-art-motion engine: Node + skia-canvas + ffmpeg",
+  "scripts": {
+    "setup": "npm i skia-canvas",
+    "clip": "node scripts/engine/huashu-run.js --spec scripts/engine/examples/t3_finance_chart.json --out ../previews/grammars/t3_finance_chart.mp4",
+    "previews": "bash build-previews.sh"
+  },
+  "dependencies": { "skia-canvas": "*" }
+}

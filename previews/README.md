@@ -1,0 +1,47 @@
+# huashu-art-motion — rendered samples
+
+All clips below were rendered from the **unmodified upstream engine** with
+`huashu/scripts/engine/huashu-run.js` (Node + skia-canvas + ffmpeg), no Chromium.
+
+## 9 grammars (`grammars/`)
+
+| file | grammar | what it shows |
+|---|---|---|
+| `t1_3b1b.mp4` | 3Blue1Brown | black canvas, one object, smooth Transform |
+| `t2_keynote_ui.mp4` | Keynote / product UI | full-bleed screenshots + push-in + glass cards |
+| `t3_finance_chart.mp4` | Economist-style chart | axes → bars grow from 0 → one highlight |
+| `y1_kurzgesagt.mp4` | Kurzgesagt flat science | glowing scale world, center object + satellites |
+| `y2_vox.mp4` | Vox collage | archive desk, red string, highlighter |
+| `y3_whiteboard.mp4` | Whiteboard (RSA) | drawn while narrated, camera pans the board |
+| `y4_storytime.mp4` | Storytime | reaction close-ups, insert shot, "3000行" slam |
+| `y5_kinetic_type.mp4` | Kinetic type | words slam on the beat, one focus |
+
+## Films (`films/`)
+
+- `art-history-gallery.mp4` — 35 art styles, one continuous take (41 s)
+- `long-scroll.mp4` — Egypt → Monet bridge → 8-bit, character walks through (16 s)
+- `y1-kurzgesagt.gif` — 8 s GIF preview
+
+## Styles (`styles/`, 2.5 s each, no year counter)
+
+`09_postimp` (Van Gogh) · `05_gothic` · `12_bauhaus` · `13_pop` · `14_8bit` ·
+`20_dunhuang` · `21_kusama` · `24_hopper` · `26_vaporwave` · `30_matisse` ·
+`31_haring` · `34_shadowpuppet` (+ `09_postimp.gif`)
+
+## Stills
+
+- `stills/style-grid.jpg` — 17 frames across the 35-style film
+- `stills/y1-grid.jpg` — 4 frames of the Kurzgesagt grammar film
+
+## Re-render
+
+```sh
+cd huashu && npm i
+export FFMPEG=$(python -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())")
+bash build-previews.sh            # add --gif for GIFs
+```
+
+Notes: `ctx.filter` (blur-based post) is a no-op in the skia backend, so blurry
+shots look slightly crisper than the Chromium output. `y4_storytime`'s
+parameterised clip needs AI-generated character frames; the file here is the
+upstream demo film.
