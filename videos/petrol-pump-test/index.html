@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Petrol Pump 3D Test | Monarch 3D Explainer</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+// SHOT LIST (viewer sees [object] do [action] in [place] revealing [idea])
+// 1  0.0-3.0  extreme close push-in: tank fills to the brim at a car filler, trigger snaps = auto-stop
+// 2  3.0-5.4  crane-orbit wide: day petrol pump, car, dispenser, canopy, attendant = nobody touched a button
+// 3  5.4-7.8  tight orbit: fingers still squeezing the trigger = the hand did not stop it
+// 4  7.8-11   dive to spout, x-ray scan, POV inside the tube to the sensing hole = answer is inside
+import * as T from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { createPhysicalWorld } from "/core/runtime/physical-world.js";
+import { drawCutTransition, drawStyledCaptions } from "/core/runtime/cinema.js";
+
+const DUR = 11.0, SNAP = 0.45, CUTS = [3.0, 5.4, 7.8], DIVE = 9.15;
+const events = [[0.05,"riser"],[SNAP,"stamp"],[SNAP+0.02,"sub_drop"],[2.9,"whoosh"],[5.3,"whoosh"],
+  [6.2,"click"],[7.75,"whoosh"],[8.45,"radar_ping"],[DIVE-0.1,"whoosh"],[10.15,"chime"]].map(([t,sfx])=>({t,sfx}));
+const stage = new ExplainerStage({ id:"petrol-pump-test", title:document.title, duration:DUR, fps:30,
+  aspect:"9:16", bg:"#8fc6f2", events });
+stage.meta.bgm = "docu_drone";
+
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const ss=(a,b,t)=>{const x=clamp((t-a)/(b-a));return x*x*(3-2*x);};
+const lerp=(a,b,k)=>a+(b-a)*k;
+const V=(x,y,z=0)=>new T.Vector3(x,y,z);
+const frac=v=>v-Math.floor(v);
+const rnd=i=>frac(Math.sin(i*127.1+31.7)*43758.5453);
+
+const world = createPhysicalWorld("sunlit-concrete", { fov:40, exposure:0.95, fogDensity:0.006, floorColor:"#9a9a96", shadowSpan:8 });
+const { scene, camera, renderer, canvas:cv, sun, hemi } = world;
+sun.position.set(5,10,8); sun.intensity = 2.5; hemi.intensity = 0.65; scene.environmentIntensity = 0.55;
+sun.shadow.mapSize.set(1536,1536);
+
+const std=(color,metalness=0.1,roughness=0.5,extra={})=>new T.MeshStandardMaterial({color,metalness,roughness,...extra});
+const paint=std(0xd9372b,0.45,0.22), glass=std(0x26445c,0.6,0.08), black=std(0x191b1f,0.1,0.65),
+  chrome=std(0xe4ebf0,0.95,0.16), green=std(0x12935a,0.3,0.32), yellow=std(0xffc21f,0.2,0.4),
+  white=std(0xf2f0ea,0.05,0.55), skin=std(0xb9794f,0.0,0.62), shirt=std(0x1d5fa8,0.0,0.75),
+  pants=std(0x2c2f3a,0.0,0.8), hair=std(0x1c1410,0.0,0.8), steel=std(0x9aa6ae,0.8,0.32);
+
+function add(geo,mat,x=0,y=0,z=0,parent=scene,shadow=true){
+  const m=new T.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=shadow; m.receiveShadow=shadow; parent.add(m); return m;
+}
+const box=(w,h,d,r=0.04)=>{ // rounded box
+  const s=new T.Shape(), x=w/2-r, y=h/2-r;
+  s.moveTo(-x,-h/2); s.lineTo(x,-h/2); s.quadraticCurveTo(w/2,-h/2,w/2,-y); s.lineTo(w/2,y);
+  s.quadraticCurveTo(w/2,h/2,x,h/2); s.lineTo(-x,h/2); s.quadraticCurveTo(-w/2,h/2,-w/2,y);
+  s.lineTo(-w/2,-y); s.quadraticCurveTo(-w/2,-h/2,-x,-h/2);
+  const g=new T.ExtrudeGeometry(s,{depth:Math.max(0.01,d-2*r),bevelEnabled:true,bevelSize:r*0.6,bevelThickness:r,bevelSegments:3});
+  g.translate(0,0,-(d-2*r)/2); return g;
+};
+const tube=(pts,r,seg=60,rs=14)=>new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p)),false,"centripetal"),seg,r,rs,false);
+const limb=(a,b,r,mat,parent=scene)=>{
+  const A=V(...a),B=V(...b),d=B.clone().sub(A);
+  const m=add(new T.CapsuleGeometry(r,d.length(),6,14),mat,0,0,0,parent);
+  m.position.copy(A).addScaledVector(d,0.5); m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize()); return m;
+};
+function extrude(points,depth,bevel=0.08){
+  const s=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
+  const g=new T.ExtrudeGeometry(s,{depth,bevelEnabled:true,bevelSize:bevel,bevelThickness:bevel,bevelSegments:4});
+  g.translate(0,0,-depth/2); return g;
+}
+function sign(text,w,h,bg,fg,size=0.62){
+  const c=document.createElement("canvas"); c.width=1024; c.height=Math.round(1024*h/w);
+  const x=c.getContext("2d"); x.fillStyle=bg; x.fillRect(0,0,c.width,c.height); x.fillStyle=fg;
+  x.font=`900 ${Math.round(c.height*size)}px Inter, sans-serif`; x.textAlign="center"; x.textBaseline="middle";
+  x.fillText(text,c.width/2,c.height/2,c.width*0.94);
+  const tx=new T.CanvasTexture(c); tx.colorSpace=T.SRGBColorSpace;
+  return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,toneMapped:false}));
+}
+
+// ---------- car (faces -x; filler on rear quarter) ----------
+add(extrude([[-2.8,0.38],[-2.82,0.82],[-2.45,0.98],[-1.55,1.07],[1.55,1.1],[1.78,0.9],[1.75,0.4],[1.5,0.32],[-2.6,0.3]],1.56,0.1),paint);
+add(extrude([[-1.6,1.1],[-0.98,1.62],[0.55,1.66],[1.38,1.14]],1.34,0.08),paint);
+for (const z of [0.76,-0.76]) {
+  add(extrude([[-1.4,1.19],[-0.93,1.57],[-0.27,1.59],[-0.27,1.19]],0.03,0.01),glass,0,0,z);
+  add(extrude([[-0.15,1.19],[-0.15,1.59],[0.5,1.6],[1.12,1.19]],0.03,0.01),glass,0,0,z);
+}
+add(box(0.26,0.035,0.04,0.012),chrome,-0.42,0.98,0.89); add(box(0.26,0.035,0.04,0.012),chrome,0.55,0.98,0.89);
+for (const x of [-0.24,-1.62]) add(box(0.012,0.66,0.01,0.004),black,x,0.73,0.884);
+for (const x of [-1.95,0.68]) for (const z of [0.82,-0.82]) {
+  add(new T.CircleGeometry(0.47,40),black,x,0.38,z>0?0.885:-0.885).rotation.y = z>0?0:Math.PI;
+  const tyre=add(new T.TorusGeometry(0.27,0.12,18,40),black,x,0.39,z*1.1);
+  const rimD=add(new T.CylinderGeometry(0.22,0.22,0.1,32),chrome,x,0.39,z*1.1); rimD.rotation.x=Math.PI/2;
+  for(let i=0;i<5;i++){const s=add(box(0.36,0.05,0.03,0.01),steel,x,0.39,z*1.17);s.rotation.z=i*Math.PI/5;}
+}
+add(box(0.06,0.14,1.3,0.02),std(0xfff6c8,0.3,0.2,{emissive:0x665c30}),-2.86,0.74,0);
+add(box(0.06,0.14,0.5,0.02),std(0x8d0f0f,0.3,0.2,{emissive:0x3a0000}),1.84,0.86,0.5);
+// filler neck + open flap
+const F=V(1.2,0.93,0.9);
+add(new T.TorusGeometry(0.075,0.022,12,30),chrome,F.x,F.y,F.z+0.005);
+add(new T.CircleGeometry(0.07,30),black,F.x,F.y,F.z-0.004);
+const flap=add(new T.CircleGeometry(0.11,30),std(0xd9372b,0.45,0.22,{side:T.DoubleSide}),F.x-0.17,F.y,F.z+0.07); flap.rotation.y=1.0;
+
+// ---------- tank x-ray (shot 1) ----------
+const tankG=new T.Group(); scene.add(tankG);
+const xr=(color,opacity)=>new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,depthTest:false,toneMapped:false});
+const xAdd=(g,m,x,y,order,p=tankG)=>{const o=add(g,m,x,y,0.93,p,false);o.renderOrder=order;return o;};
+const TW=0.66,TH=0.34,TX=0.93,TY=0.62;
+xAdd(new T.PlaneGeometry(TW,TH),xr(0x062a40,0.82),TX,TY,10);
+const fuel=xAdd(new T.PlaneGeometry(TW-0.03,1),xr(0xffa514,0.92),TX,TY,11);
+const surf=xAdd(new T.PlaneGeometry(TW-0.03,0.016),xr(0xffe08a,1),TX,TY,12);
+for(const [w,h,x,y] of [[TW,0.018,0,TH/2],[TW,0.018,0,-TH/2],[0.018,TH,TW/2,0],[0.018,TH,-TW/2,0]]) xAdd(new T.PlaneGeometry(w,h),xr(0x35e6ff,1),TX+x,TY+y,13);
+const neck=[[1.2,0.89,0.93],[1.17,0.84,0.93],[1.08,0.8,0.93],[1.02,0.76,0.93]];
+xAdd(tube(neck,0.032),xr(0x35e6ff,0.75),0,0,13).position.set(0,0,0);
+const bubbles=[]; for(let i=0;i<22;i++) bubbles.push(xAdd(new T.CircleGeometry(0.006+0.012*rnd(i),12),xr(0xfff0b8,0.9),TX,TY,14));
+
+// ---------- nozzle (origin at filler) ----------
+const noz=new T.Group(); noz.position.copy(F); scene.add(noz);
+const spoutM=add(tube([[-0.06,-0.05,-0.08],[0.03,0.02,0.03],[0.12,0.09,0.1],[0.2,0.13,0.13]],0.032),chrome,0,0,0,noz);
+const collar=add(new T.CylinderGeometry(0.052,0.052,0.07,24),steel,0.21,0.135,0.133,noz); collar.rotation.z=-1.2;
+const bodyM=add(extrude([[0.2,0.09],[0.22,0.2],[0.33,0.25],[0.52,0.25],[0.62,0.18],[0.63,0.1],[0.53,0.1],[0.47,0.17],[0.34,0.15],[0.28,0.07]],0.085,0.022),green,0,0,0.14,noz);
+const guard=add(tube([[0.3,0.09,0.14],[0.33,-0.02,0.14],[0.45,-0.05,0.14],[0.58,0.0,0.14],[0.61,0.11,0.14]],0.014),black,0,0,0,noz);
+const trig=new T.Group(); trig.position.set(0.56,0.09,0.14); noz.add(trig);
+add(box(0.22,0.026,0.04,0.008),steel,-0.11,-0.01,0,trig);
+const hose=add(tube([[0.62,0.14,0.14],[0.82,0.06,0.13],[0.94,-0.4,0.05],[1.12,-0.82,-0.05],[1.55,-0.72,-0.3],[1.95,-0.2,-0.55],[2.1,0.25,-0.7]],0.034,90),black,0,0,0,noz);
+
+// ---------- hand + attendant ----------
+const man=new T.Group(); scene.add(man);
+const P=(x,y,z)=>[F.x+x,F.y+y,F.z+z]; // nozzle-local to world
+const palm=add(box(0.13,0.085,0.055,0.022),skin,...P(0.52,0.215,0.215),man); palm.rotation.z=-0.12;
+const fingers=[];
+for(let i=0;i<4;i++){
+  const x=0.385+i*0.047;
+  const g=new T.Group(); man.add(g); fingers.push(g);
+  // over the side of the grip, down, curling under the trigger
+  limb(P(x+0.04,0.2,0.225),P(x+0.01,0.12,0.235),0.02,skin,g);
+  limb(P(x+0.01,0.12,0.235),P(x,0.065,0.2),0.019,skin,g);
+  limb(P(x,0.065,0.2),P(x,0.052,0.145),0.018,skin,g);
+}
+limb(P(0.57,0.24,0.17),P(0.47,0.28,0.13),0.024,skin,man); limb(P(0.47,0.28,0.13),P(0.42,0.26,0.09),0.021,skin,man); // thumb
+limb(P(0.57,0.22,0.22),P(0.74,0.27,0.2),0.038,skin,man);              // wrist
+limb(P(0.74,0.27,0.2),[2.18,1.14,1.02],0.047,skin,man);               // forearm
+limb([2.18,1.14,1.02],[2.38,1.47,0.78],0.068,shirt,man);             // upper arm
+limb([2.38,1.47,0.78],[2.5,1.48,0.55],0.09,shirt,man);
+add(box(0.34,0.62,0.44,0.12),shirt,2.55,1.22,0.5,man);
+add(box(0.3,0.1,0.4,0.03),black,2.55,0.87,0.5,man);
+for(const z of [0.38,0.62]){limb([2.55,0.84,z],[2.52,0.1,z],0.092,pants,man); add(box(0.3,0.1,0.15,0.04),black,2.46,0.055,z,man);}
+limb([2.62,1.45,0.3],[2.68,0.9,0.22],0.062,shirt,man);
+add(new T.CylinderGeometry(0.065,0.07,0.1,20),skin,2.54,1.58,0.5,man);
+add(new T.SphereGeometry(0.155,32,24),skin,2.52,1.76,0.5,man);
+add(new T.SphereGeometry(0.163,32,16,0,Math.PI*2,0,Math.PI*0.46),green,2.525,1.785,0.5,man);
+add(box(0.16,0.025,0.2,0.01),green,2.35,1.815,0.5,man);
+for(const z of [0.445,0.555]) add(new T.SphereGeometry(0.018,12,10),hair,2.375,1.765,z,man);
+add(new T.SphereGeometry(0.03,12,10),skin,2.362,1.72,0.5,man);
+add(box(0.02,0.025,0.1,0.008),hair,2.385,1.675,0.5,man);
+
+// ---------- dispenser, island, canopy, background ----------
+add(box(2.0,0.16,0.9,0.05),std(0xd8d4c8,0,0.8),3.55,0.08,-0.2);
+for(let i=0;i<8;i++) add(box(0.24,0.03,0.04,0.008),yellow,2.68+i*0.25,0.165,0.25);
+add(box(0.85,1.75,0.55,0.06),white,3.4,1.04,-0.25);
+add(box(0.89,0.42,0.57,0.05),paint,3.4,2.1,-0.25);
+const s1=sign("PETROL",0.75,0.25,"#d9372b","#ffffff",0.7); s1.position.set(3.4,2.1,0.045); scene.add(s1);
+const s2=sign("5000.00 Rs",0.68,0.26,"#0c1f14","#62ff9a",0.55); s2.position.set(3.4,1.56,0.04); scene.add(s2);
+const s3=sign("18.20 LITRE",0.68,0.2,"#0c1f14","#62ff9a",0.55); s3.position.set(3.4,1.29,0.04); scene.add(s3);
+add(box(0.4,0.3,0.06,0.02),black,3.4,0.8,0.04);
+for(const x of [-3.9,4.9]) add(box(0.26,4.4,0.26,0.04),white,x,2.2,-1.9);
+add(box(11,0.5,5.2,0.08),white,0.5,4.6,-1.0);
+add(box(11.05,0.2,5.25,0.03),paint,0.5,4.45,-1.0);
+const s4=sign("MONARCH FILLING STATION",6.4,0.44,"#f2f0ea","#b8231a",0.7); s4.scale.set(0.72,0.9,1); s4.position.set(1.3,4.72,1.66); scene.add(s4);
+for(const x of [-2.5,0.5,3.5]) add(box(1,0.04,0.5,0.01),std(0xffffff,0,0.4,{emissive:0xffffff,emissiveIntensity:0.6}),x,4.33,-0.5,scene,false);
+for(const z of [1.9,-1.6]) add(box(9,0.012,0.09,0.004),yellow,0,0.006,z);
+// shop, wall, trees
+add(box(6,2.6,1.6,0.06),std(0xe9d9b8,0,0.8),-3.5,1.3,-7.5);
+add(box(6.2,0.35,1.75,0.04),green,-3.5,2.75,-7.5);
+for(const x of [-5.4,-3.9,-2.4]) add(box(1.1,1.4,0.05,0.02),glass,x,0.9,-6.66);
+const s5=sign("TUCK SHOP",3.2,0.42,"#12935a","#ffffff",0.7); s5.position.set(-3.5,2.2,-6.64); scene.add(s5);
+add(box(16,1.1,0.25,0.03),std(0xc9a27e,0,0.9),5,0.55,-9);
+for(let i=0;i<11;i++){const x=-11+i*2.3+rnd(i)*0.8, z=-11-rnd(i+4)*4;
+  add(new T.CylinderGeometry(0.14,0.2,2,10),std(0x6d4a2c,0,0.9),x,1,z,scene,false);
+  for(let k=0;k<3;k++) add(new T.IcosahedronGeometry(1.0-k*0.15,1),std(k%2?0x3e8a44:0x2f7a3a,0,0.9),x+(rnd(i*3+k)-0.5),2.3+k*0.55,z+(rnd(k+i)-0.5),scene,false);
+}
+
+// ---------- x-ray nozzle (shot 4) ----------
+const ghost=new T.MeshBasicMaterial({color:0x35d9ff,transparent:true,opacity:0.3,depthWrite:false,toneMapped:false});
+const shells=[spoutM,collar,bodyM,guard].map(m=>[m,m.material]);
+const inner=new T.Group(); noz.add(inner);
+add(tube([[-0.05,-0.045,-0.07],[0.03,0.02,0.03],[0.12,0.09,0.1],[0.22,0.14,0.13],[0.4,0.21,0.14],[0.62,0.15,0.14]],0.017),
+  new T.MeshBasicMaterial({color:0xffa514,toneMapped:false}),0,0,0,inner,false);
+add(tube([[-0.05,-0.012,-0.06],[0.04,0.055,0.04],[0.13,0.125,0.11],[0.27,0.19,0.15],[0.4,0.25,0.16]],0.007),
+  new T.MeshBasicMaterial({color:0x8ffcff,toneMapped:false}),0,0,0,inner,false);
+add(new T.SphereGeometry(0.075,20,14),ghost,0.4,0.27,0.14,inner,false);
+// dark x-ray backdrop + bright outlines so the see-through nozzle reads against the red car
+const shade=add(new T.PlaneGeometry(6,6),new T.MeshBasicMaterial({color:0x041626,transparent:true,opacity:0,depthWrite:false,toneMapped:false}),0,0,0.045,noz,false);
+const edges=shells.map(([m])=>{const l=new T.LineSegments(new T.EdgesGeometry(m.geometry,28),new T.LineBasicMaterial({color:0x8ffcff,toneMapped:false}));m.add(l);return l;});
+const scanRing=add(new T.TorusGeometry(0.11,0.006,10,48),new T.MeshBasicMaterial({color:0x8ffcff,toneMapped:false}),0,0,0,noz,false);
+scanRing.rotation.y=Math.PI/2;
+
+// ---------- inside the tube (separate set, far away) ----------
+const IX=200, tubeSet=new T.Group(); tubeSet.position.set(IX,0,0); scene.add(tubeSet);
+add(new T.CylinderGeometry(1,1,30,48,1,true),std(0x54636f,0.75,0.35,{side:T.BackSide}),0,0,-10,tubeSet,false).rotation.x=Math.PI/2;
+for(let i=0;i<18;i++) add(new T.TorusGeometry(0.985,0.025,10,56),chrome,0,0,3-i*1.4,tubeSet,false);
+add(tube([[0.55,-0.68,4],[0.55,-0.68,-4],[0.45,-0.55,-7],[0.05,-0.15,-9]],0.11,80),
+  std(0x8fefff,0.1,0.2,{transparent:true,opacity:0.6,emissive:0x1aa9c4,emissiveIntensity:0.8}),0,0,0,tubeSet,false);
+const hole=add(new T.TorusGeometry(0.3,0.07,16,48),std(0x35e6ff,0.2,0.3,{emissive:0x35e6ff,emissiveIntensity:1.6}),0.02,-0.1,-9,tubeSet,false);
+const blobM=std(0xffa514,0.15,0.08,{emissive:0xa85200,emissiveIntensity:0.55,transparent:true,opacity:0.9});
+const blobs=[]; for(let i=0;i<90;i++) blobs.push(add(new T.SphereGeometry(0.05+0.11*rnd(i),18,12),blobM,0,0,0,tubeSet,false));
+const air=[]; for(let i=0;i<30;i++) air.push(add(new T.SphereGeometry(0.035,10,8),new T.MeshBasicMaterial({color:0xd9fbff,toneMapped:false}),0,0,0,tubeSet,false));
+for(const z of [1,-3,-7]){const l=new T.PointLight(z<-5?0x35e6ff:0xffd9a0,6,9,1.6); l.position.set(0,0.35,z); tubeSet.add(l);}
+
+// ---------- camera: each shot has its own motivated move ----------
+const hand=V(F.x+0.47,F.y+0.12,F.z+0.19);
+// [target, yaw(rad, 0 = straight at car side), pitch, distance, fov]
+const orbit=(tg,yaw,pitch,d)=>{camera.position.set(tg.x+Math.sin(yaw)*Math.cos(pitch)*d,tg.y+Math.sin(pitch)*d,tg.z+Math.cos(yaw)*Math.cos(pitch)*d);camera.lookAt(tg);};
+function shoot(t){
+  let fov=40;
+  if(t<CUTS[0]){ // 1: slam-in then slow push
+    const k=ss(0,0.45,t), k2=ss(0.45,3,t);
+    orbit(V(1.17,lerp(0.82,0.87,k2),0.93),lerp(-0.3,-0.06,ss(0,3,t)),lerp(0.02,0.1,k2),lerp(lerp(4.4,2.5,k),1.95,k2)); fov=38;
+  } else if(t<CUTS[1]){ // 2: crane down + orbit around the whole pump
+    const k=ss(3,5.4,t);
+    orbit(V(lerp(0.7,0.9,k),lerp(2.0,1.45,k),0),lerp(0.95,0.36,k),lerp(0.27,0.07,k),lerp(16,12.5,k)); fov=46;
+  } else if(t<CUTS[2]){ // 3: tight arc around the hand
+    const k=ss(5.4,7.8,t);
+    orbit(hand,lerp(-0.62,0.22,k),lerp(0.32,0.06,k),lerp(1.75,1.22,k));
+  } else if(t<DIVE){ // 4a: track down the nozzle to the spout
+    const k=ss(7.8,8.55,t), k2=ss(8.75,DIVE,t);
+    const tg=hand.clone().lerp(V(F.x+0.25,F.y+0.14,F.z+0.13),k).lerp(V(F.x+0.02,F.y+0.01,F.z+0.02),k2);
+    orbit(tg,lerp(0.22,-0.12,k),lerp(0.06,0.14,k),lerp(lerp(1.22,1.3,k),0.16,k2));
+  } else { // 4b: POV flight inside the tube
+    const k=clamp((t-DIVE)/(DUR-DIVE));
+    const z=lerp(3.2,-6.6,ss(0,1,k));
+    camera.position.set(IX+Math.sin(t*2.1)*0.08,0.12+Math.cos(t*1.7)*0.05,z);
+    camera.lookAt(IX,-0.05,z-3); camera.rotateZ(lerp(-0.22,0.04,ss(0,1,k))); fov=lerp(84,62,k);
+  }
+  // punch-in + shake on the snap and on each cut (runtime computeBeatCamera calls a missing easing)
+  let punch=0, sh=0;
+  for(const c of [SNAP,...CUTS]){const d=t-c; if(d>=0&&d<0.28){punch=Math.max(punch,(1-d/0.28)**2); if(c===SNAP) sh=(1-d/0.28)*14;}}
+  camera.fov=fov; camera.zoom=1.01+0.07*punch;
+  camera.setViewOffset(stage.W,stage.H,Math.sin(t*93)*sh,Math.cos(t*81)*sh,stage.W,stage.H);
+  camera.updateProjectionMatrix();
+}
+
+function pose(t){
+  // fuel rises to the brim, stops at SNAP
+  const level=lerp(0.72,0.97,ss(0,SNAP,t));
+  const h=(TH-0.03)*level, y0=TY-TH/2+0.015;
+  fuel.scale.y=h; fuel.position.y=y0+h/2; surf.position.y=y0+h+(t<SNAP?0.006*Math.sin(t*60):0.004*Math.sin(t*7)*(1-ss(SNAP,2,t)));
+  bubbles.forEach((m,i)=>{const u=frac(rnd(i+7)+t*(0.5+rnd(i)));m.position.set(TX+(rnd(i+2)-0.5)*(TW-0.08),y0+u*h,0.93);});
+  tankG.visible=t<CUTS[0];
+  trig.rotation.z=0.16*(t<SNAP?1:0.35)+ (t>=CUTS[1]?0.1:0);   // trigger clicks free, hand still squeezing later
+  const squeeze=t>=CUTS[1]&&t<CUTS[2]?ss(5.9,6.2,t):0;
+  fingers.forEach((g,i)=>g.position.set(0,0.008*squeeze*Math.sin(Math.min(1,Math.max(0,t-6.2-i*0.04))*Math.PI),0));
+  // x-ray scan sweeps the nozzle
+  const scanX=lerp(0.66,-0.04,ss(8.25,8.8,t));
+  const open=t>=8.45&&t<DIVE;
+  for(const [m,mat] of shells) m.material=open?ghost:mat;
+  inner.visible=open; edges.forEach(l=>l.visible=open); shade.material.opacity=0.86*ss(8.3,8.6,t)*(t<DIVE?1:0); shade.visible=shade.material.opacity>0.01; hose.visible=!open; trig.visible=!open; man.visible=!(t>=8.35&&t<DIVE);
+  scanRing.visible=t>8.25&&t<8.82; scanRing.position.set(scanX,0.13,0.13);
+  // inside the tube
+  blobs.forEach((m,i)=>{const u=frac(rnd(i)+t*0.16*(0.7+rnd(i+5)));const a=rnd(i+11)*6.283;
+    const r=0.5+0.38*rnd(i+17); m.position.set(Math.cos(a)*r*0.95,Math.sin(a)*r*0.6-0.2,-14+u*18);
+    m.scale.set(1,1,1.5);});
+  air.forEach((m,i)=>{const u=frac(i/30+t*0.35);m.position.set(0.55-0.5*ss(0.7,1,u),-0.55+0.4*ss(0.7,1,u),3-u*12);});
+  hole.scale.setScalar(1+0.12*Math.sin(t*9));
+}
+
+const YEL="#ffd21f", WHITE="#ffffff";
+function big(st,str,y,size,color,a=1){
+  if(a<=0.01)return;
+  st.drawText(str,540,y,{size,weight:900,color,alpha:a,align:"center",baseline:"middle",maxWidth:980,
+    strokeColor:"rgba(8,12,20,0.95)",strokeWidth:Math.max(8,size*0.16)});
+}
+const cues=[
+  {start:0.9,end:2.95,text:"Petrol apne aap band!"},
+  {start:3.1,end:5.35,text:"Kisi ne button nahi dabaya"},
+  {start:5.5,end:7.75,text:"Haath abhi bhi trigger par"},
+  {start:9.2,end:11.0,text:"Chalo andar!"},
+];
+
+stage.start((t,st)=>{
+  const {ctx,W,H}=st;
+  pose(t); shoot(t);
+  // own paint step: runtime renderToStage reads st.w/st.h and falls back to 16:9
+  const sky=ctx.createLinearGradient(0,0,0,H*0.6);
+  sky.addColorStop(0,t<DIVE?"#4d9fe6":"#140c04"); sky.addColorStop(1,t<DIVE?"#e4f2fb":"#05080d");
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+  if(cv.width!==W||cv.height!==H) renderer.setSize(W,H,false);
+  camera.aspect=W/H; camera.updateProjectionMatrix();
+  renderer.render(scene,camera); ctx.drawImage(cv,0,0,W,H);
+  drawCutTransition(st,t,[DIVE],"flash",{color:"#dffcff",window:0.16});
+  if(t>=SNAP&&t<SNAP+0.2){ctx.fillStyle=`rgba(255,255,255,${0.55*(1-ss(SNAP,SNAP+0.2,t))})`;ctx.fillRect(0,0,W,H);}
+  if(t>=SNAP&&t<2.95){const k=ss(SNAP,SNAP+0.12,t); big(st,"KHATAK!",470,lerp(250,180,k),YEL,1-ss(2.8,2.95,t));}
+  big(st,"TO ROKA KISNE?",430,106,YEL, ss(7.85,8.0,t)*(1-ss(10.85,11,t)));
+  drawStyledCaptions(st,t,cues,"cinema_yellow",{size:54,y:1500,color:WHITE});
+  st.drawText("MONARCH 3D",540,190,{size:30,weight:800,color:WHITE,alpha:0.85,align:"center",baseline:"middle",
+    strokeColor:"rgba(8,12,20,0.7)",strokeWidth:5});
+});
+</script>
+</body>
+</html>

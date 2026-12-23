@@ -1,0 +1,3 @@
+# Explainer engine, tools and renders (rebuild: scripts/setup-explainer.sh)
+.cache/
+renders/

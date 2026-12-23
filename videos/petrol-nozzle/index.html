@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Petrol Nozzle Khud Kaise Rukta Hai? | Monarch 3D Explainer</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<script type="module">
+import * as T from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { createPhysicalWorld } from "/core/runtime/physical-world.js";
+
+// ---------- timing (matches voice/1..6.wav, see build.sh) ----------
+const DUR = 51.2;
+const SNAP = 40.7;                       // "Khatak!"
+const events = [
+  [0.1,"sub_drop"],[1.2,"pop"],[4.4,"riser"],[6.6,"radar_ping"],[8.7,"chime"],
+  [10.6,"click"],[11.9,"click"],[13.2,"click"],[14.9,"whoosh"],[19.2,"riser"],[21.0,"data_tick"],
+  [24.6,"whoosh"],[29.6,"pop"],[32.3,"whoosh"],[33.8,"riser"],[37.2,"click"],
+  [SNAP,"stamp"],[SNAP+0.02,"sub_drop"],[41.7,"whoosh"],[48.2,"chime"]
+].map(([t,sfx]) => ({t,sfx}));
+
+const stage = new ExplainerStage({ id:"petrol-nozzle", title:document.title, duration:DUR, fps:30,
+  aspect:"9:16", bg:"#05080d", events });
+stage.meta.bgm = "docu_drone";
+
+// ---------- helpers ----------
+const clamp = (v,a=0,b=1) => Math.min(b,Math.max(a,v));
+const ss = (a,b,t) => { const x = clamp((t-a)/(b-a)); return x*x*(3-2*x); };
+const win = (t,a,b,f=0.3) => ss(a,a+f,t) * (1-ss(b-f,b,t));
+const lerp = (a,b,k) => a+(b-a)*k;
+const V = (x,y,z=0) => new T.Vector3(x,y,z);
+const frac = v => v-Math.floor(v);
+const rnd = i => frac(Math.sin(i*127.1+31.7)*43758.5453);
+
+// ---------- world ----------
+const world = createPhysicalWorld("gallery-daylight", { floor:false, fogDensity:0, fov:28, exposure:0.92 });
+const { scene, camera, renderer, canvas, sun, hemi, rim } = world;
+renderer.localClippingEnabled = true;
+renderer.shadowMap.enabled = false;
+scene.environmentIntensity = 0.55;
+hemi.intensity = 0.45; sun.intensity = 2.2; sun.position.set(-5,8,9);
+rim.color.set(0x35d9ff); rim.intensity = 2.4; rim.position.set(6,2,-5);
+
+const std = (color, metalness=0.6, roughness=0.3, extra={}) =>
+  new T.MeshStandardMaterial({ color, metalness, roughness, ...extra });
+const steel = std(0x9fb0bd,0.85,0.28), dark = std(0x2b3742,0.7,0.42,{side:T.DoubleSide});
+const chrome = std(0xe8f0f7,0.95,0.14), brass = std(0xe8a93a,0.85,0.26);
+const red = std(0xe2432f,0.45,0.32), blue = std(0x1f86d6,0.5,0.3);
+const rubber = std(0x15181c,0.05,0.7), yellow = std(0xffc21f,0.35,0.34);
+
+function add(geo, mat, x=0,y=0,z=0, parent=scene) {
+  const m = new T.Mesh(geo,mat); m.position.set(x,y,z); parent.add(m); return m;
+}
+const tubeGeo = (pts,r,seg=90,rs=28) =>
+  new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))), seg, r, rs, false);
+// back half of a tube: the "cut open" pipe
+function halfTube(pts, r, mat) {
+  const g = tubeGeo(pts,r);
+  const p = g.attributes.position, idx = g.index.array, keep = [];
+  const curve = g.parameters.path, segs = 90, ring = 29;
+  const centres = [];
+  for (let i=0;i<=segs;i++) centres.push(curve.getPointAt(i/segs));
+  for (let i=0;i<idx.length;i+=3) {
+    let z = 0;
+    for (let k=0;k<3;k++) z += p.getZ(idx[i+k]) - centres[Math.floor(idx[i+k]/ring)].z;
+    if (z/3 < 0.04) keep.push(idx[i],idx[i+1],idx[i+2]);
+  }
+  g.setIndex(keep);
+  return add(g,mat);
+}
+function extrude(points, depth, bevel=0.1) {
+  const s = new T.Shape(points.map(([x,y]) => new T.Vector2(x,y)));
+  const g = new T.ExtrudeGeometry(s, { depth, bevelEnabled:true, bevelSize:bevel, bevelThickness:bevel, bevelSegments:4 });
+  g.translate(0,0,-depth/2);
+  return g;
+}
+function coil(x0,y0,x1,y1,r,turns,z=0) {
+  const pts = [], n = turns*16;
+  const ax = V(x1-x0,y1-y0,0), len = ax.length(); ax.normalize();
+  const side = V(-ax.y,ax.x,0);
+  for (let i=0;i<=n;i++) {
+    const a = i/16*Math.PI*2, d = len*i/n;
+    pts.push(V(x0,y0,z).addScaledVector(ax,d).addScaledVector(side,Math.cos(a)*r).add(V(0,0,Math.sin(a)*r)));
+  }
+  return new T.TubeGeometry(new T.CatmullRomCurve3(pts), n*2, 0.055, 8, false);
+}
+
+// ---------- paths ----------
+const SPOUT = [[-1.5,1.0,0],[-2.45,0.92,0],[-3.12,0.35,0],[-3.33,-0.7,0],[-3.35,-1.7,0],[-3.35,-2.75,0]];
+const FUEL = [[5.6,2.6,0],[4.6,1.3,0],[3.4,1.0,0],[2.2,1.0,0],[1.45,1.0,0],[0.4,1.0,0],[-0.6,1.0,0],...SPOUT];
+const SENSE = [[0.4,1.3,0.12],[0.4,2.0,0.12],[0.2,2.5,0.12],[-0.7,2.2,0.12],[-1.6,1.55,0.15],
+  [-2.55,1.15,0.15],[-2.98,0.35,0.15],[-3.08,-0.8,0.15],[-3.08,-1.8,0.18],[-3.06,-2.35,0.2],[-2.9,-2.45,0.3]];
+const fuelCurve = new T.CatmullRomCurve3(FUEL.map(p=>V(...p)),false,"centripetal");
+const senseCurve = new T.CatmullRomCurve3(SENSE.map(p=>V(...p)),false,"centripetal");
+
+// ---------- cutaway internals ----------
+// valve body backplate
+add(extrude([[-1.7,0.15],[3.5,0.15],[3.9,0.5],[3.9,1.85],[1.5,2.05],[1.15,3.45],[-0.35,3.45],[-0.7,2.0],[-1.7,1.6]],0.25), dark, 0,0,-0.85);
+halfTube(SPOUT, 0.46, steel);
+halfTube([[-1.55,1.0,0],[1.2,1.0,0],[3.5,1.0,0]], 0.55, steel);
+halfTube([[3.45,1.0,0],[4.55,1.35,0],[5.6,2.7,0],[6.4,4.6,0]], 0.45, rubber);
+// bright cut edges
+const lip = std(0xdbe8f2,0.9,0.2);
+for (const dy of [0.55,-0.55]) add(tubeGeo([[-1.5,1+dy,0],[3.45,1+dy,0]],0.075,40,10), lip);
+// spout tip ring
+const tipRing = add(new T.TorusGeometry(0.46,0.09,14,40), brass, -3.35,-2.75,0); tipRing.rotation.x = Math.PI/2;
+// sensing hole
+const holeMat = std(0x35e6ff,0.2,0.3,{emissive:0x35e6ff,emissiveIntensity:1});
+add(new T.TorusGeometry(0.14,0.05,12,28), holeMat, -2.9,-2.45,0.42);
+// sensing tube (glass)
+const glassTube = std(0x8fefff,0.1,0.1,{transparent:true,opacity:0.34,depthWrite:false,emissive:0x0a5566});
+add(tubeGeo(SENSE,0.13,140,16), glassTube);
+// venturi: two brass wedges pinching the channel
+add(extrude([[-0.15,1.55],[0.95,1.55],[0.55,1.2],[0.25,1.2]],0.5,0.04), brass, 0,0,-0.15);
+add(extrude([[-0.15,0.45],[0.25,0.8],[0.55,0.8],[0.95,0.45]],0.5,0.04), brass, 0,0,-0.15);
+// main valve: seat, poppet, stem, spring
+for (const y of [1.36,0.64]) add(new T.BoxGeometry(0.16,0.32,0.55), brass, 1.45,y,-0.1);
+const poppet = new T.Group(); scene.add(poppet);
+const cone = add(new T.CylinderGeometry(0.2,0.45,0.34,36), red, 0,0,0, poppet); cone.rotation.z = Math.PI/2;
+const stem = add(new T.CylinderGeometry(0.09,0.09,1.1,20), chrome, 0.6,0,0, poppet); stem.rotation.z = Math.PI/2;
+let valveSpring = add(new T.BufferGeometry(), chrome);
+// diaphragm chamber
+const dome = add(new T.TorusGeometry(0.8,0.1,14,60,Math.PI), steel, 0.4,2.75,0);
+for (const x of [-0.4,1.2]) add(new T.BoxGeometry(0.2,0.6,0.5), steel, x,2.45,-0.15);
+add(new T.BoxGeometry(1.8,0.12,0.5), steel, 0.4,2.18,-0.2);
+const chamberMat = std(0x35d9ff,0,0.4,{transparent:true,opacity:0.16,depthWrite:false,emissive:0x0d4b66});
+add(new T.BoxGeometry(1.45,0.55,0.4), chamberMat, 0.4,2.5,-0.1);
+const diaphragm = add(new T.SphereGeometry(0.78,40,16,0,Math.PI*2,0,Math.PI/2), std(0x2fd27a,0.15,0.5,{side:T.DoubleSide}), 0.4,2.75,0);
+diaphragm.scale.set(1,0.2,0.5);
+let diaSpring = add(new T.BufferGeometry(), brass);
+// latch pin + linkage
+const pin = new T.Group(); scene.add(pin);
+add(new T.CylinderGeometry(0.075,0.075,2.55,18), yellow, 1.0,1.55,0.62, pin);
+add(new T.BoxGeometry(0.75,0.13,0.2), yellow, 0.72,2.8,0.5, pin);
+add(new T.SphereGeometry(0.17,24,16), yellow, 1.0,0.28,0.62, pin);
+const latch = add(new T.BoxGeometry(0.55,0.2,0.3), red, 1.3,0.02,0.6);
+// trigger lever
+const lever = new T.Group(); lever.position.set(3.25,0.05,0.35); scene.add(lever);
+add(extrude([[0.1,0.1],[-1.9,-0.18],[-2.6,-0.75],[-2.45,-1.0],[-1.75,-0.55],[0.1,-0.28]],0.3,0.07), red, 0,0,0, lever);
+const pivot = add(new T.CylinderGeometry(0.17,0.17,0.55,24), chrome, 0,-0.08,0, lever); pivot.rotation.x = Math.PI/2;
+add(tubeGeo([[3.6,0.3,0],[3.7,-1.45,0],[2.6,-1.75,0],[0.6,-1.55,0],[-0.5,0.1,0]],0.11,70,14), rubber);
+
+// ---------- outer shell (opaque -> x-ray) ----------
+const clipSolid = new T.Plane(V(0,-1,0), 9);
+const clipGhost = new T.Plane(V(0,1,0), -9);
+const green = std(0x149a5b,0.45,0.3,{clippingPlanes:[clipSolid]});
+const black = std(0x1b1f24,0.2,0.55,{clippingPlanes:[clipSolid]});
+const spoutSolid = std(0xd9e4ee,0.9,0.22,{clippingPlanes:[clipSolid]});
+const ghost = new T.ShaderMaterial({
+  transparent:true, depthWrite:false, clipping:true, clippingPlanes:[clipGhost], side:T.FrontSide,
+  uniforms:{ k:{value:1} },
+  vertexShader:`#include <clipping_planes_pars_vertex>
+    varying vec3 n; varying vec3 v;
+    void main(){ vec4 mvPosition=modelViewMatrix*vec4(position,1.0); n=normalize(normalMatrix*normal); v=-mvPosition.xyz;
+      gl_Position=projectionMatrix*mvPosition;
+      #include <clipping_planes_vertex>
+    }`,
+  fragmentShader:`#include <clipping_planes_pars_fragment>
+    uniform float k; varying vec3 n; varying vec3 v;
+    void main(){
+      #include <clipping_planes_fragment>
+      float f=pow(1.0-abs(dot(normalize(n),normalize(v))),2.2);
+      gl_FragColor=vec4(0.2,0.85,1.0,(0.012+0.42*f)*k);
+    }`
+});
+const shellParts = [
+  [extrude([[-1.85,0.05],[3.5,0.05],[4.0,0.45],[4.0,1.9],[1.6,2.15],[1.25,3.6],[-0.45,3.6],[-0.85,2.1],[-1.85,1.75]],1.1,0.2), green, V(0,0,0.05)],
+  [tubeGeo(SPOUT,0.52), spoutSolid, V(0,0,0)],
+  [tubeGeo([[3.6,1.0,0],[4.55,1.35,0],[5.6,2.7,0],[6.4,4.6,0]],0.54,50,24), black, V(0,0,0)],
+  [extrude([[3.25,0.05],[1.35,-0.15],[0.65,-0.75],[0.8,-1.0],[1.5,-0.55],[3.35,-0.28]],0.55,0.08), black, V(0,0,0.35)],
+  [tubeGeo([[3.6,0.3,0],[3.7,-1.45,0],[2.6,-1.75,0],[0.6,-1.55,0],[-0.5,0.1,0]],0.2,70,16), black, V(0,0,0.3)],
+];
+for (const [g,m,p] of shellParts) { add(g,m,p.x,p.y,p.z); const gm = add(g,ghost,p.x,p.y,p.z); gm.renderOrder = 5; }
+const badge = add(new T.BoxGeometry(1.9,0.55,0.08), std(0xf4f7fa,0.3,0.3,{clippingPlanes:[clipSolid]}), 0.5,1.1,0.85);
+const stripeY = add(new T.BoxGeometry(1.9,0.14,0.1), std(0xffc21f,0.3,0.3,{clippingPlanes:[clipSolid]}), 0.5,0.72,0.86);
+
+// ---------- vehicle tank ----------
+const tankPts = [[-4.15,-1.55],[-4.15,-3.6],[-5.0,-4.3],[-5.0,-7.0],[3.4,-7.0],[3.4,-4.3],[-2.45,-3.6],[-2.45,-1.55]];
+for (let i=0;i<tankPts.length-1;i++) {
+  const [a,b] = [tankPts[i],tankPts[i+1]];
+  add(tubeGeo([[a[0],a[1],0],[b[0],b[1],0]],0.11,2,12), steel);
+  for (const z of [0]) add(new T.SphereGeometry(0.11,12,10), steel, b[0],b[1],z);
+}
+add(extrude(tankPts,0.2,0.02), std(0x3a78a8,0.2,0.2,{transparent:true,opacity:0.13,depthWrite:false}), 0,0,-0.7);
+const fuelMat = std(0xffa516,0.1,0.18,{transparent:true,opacity:0.62,depthWrite:false,emissive:0x8a4300,emissiveIntensity:0.55});
+const lower = add(new T.BoxGeometry(8.2,1,0.55), fuelMat, -0.8,-6.9,-0.2);
+const upper = add(new T.BoxGeometry(1.5,1,0.55), fuelMat, -3.3,-4,-0.2);
+const surface = add(new T.BoxGeometry(1,0.07,0.6), std(0xffdf80,0,0.3,{emissive:0xffb020,emissiveIntensity:0.9}), -0.8,-6,-0.2);
+
+// ---------- particles ----------
+const fuelDots = [], airDots = [], drops = [];
+const fuelDot = std(0xffb52a,0.1,0.25,{emissive:0xd96b00,emissiveIntensity:0.8});
+const airDot = std(0xd9fbff,0,0.2,{emissive:0x35e6ff,emissiveIntensity:1.1});
+for (let i=0;i<190;i++) fuelDots.push(add(new T.SphereGeometry(0.085+0.05*rnd(i),12,10), fuelDot));
+for (let i=0;i<34;i++) airDots.push(add(new T.SphereGeometry(0.085,12,10), airDot));
+for (let i=0;i<26;i++) drops.push(add(new T.SphereGeometry(0.09+0.06*rnd(i+9),12,10), fuelDot));
+
+// ---------- state ----------
+const flowPhase = t => Math.min(t,SNAP)*0.2;
+function fuelLevel(t) {   // world y of petrol surface
+  const keys = [[0,-6.3],[6,-5.4],[14.8,-4.9],[24.5,-4.3],[29.3,-2.55],[31.5,-2.25],[DUR,-2.25]];
+  for (let i=1;i<keys.length;i++) if (t<=keys[i][0]) {
+    const [a,va] = keys[i-1], [b,vb] = keys[i]; return lerp(va,vb,ss(a,b,t));
+  }
+  return -2.25;
+}
+// camera keys: time, centre x, centre y, visible width
+const CAM = [[0,-0.3,-1.2,11.6],[2.6,-0.5,-1.4,10.6],[6.2,0.3,0.0,10.8],[9.0,0.5,0.9,8.0],[14.5,0.4,0.9,7.6],
+  [16.0,0.7,1.2,4.6],[20.2,0.3,1.4,4.6],[21.8,-0.9,0.9,7.2],[24.2,-0.9,0.9,7.2],[25.8,-2.6,-2.6,6.6],[28.4,-2.9,-2.5,4.2],
+  [32.0,-2.9,-2.3,4.0],[33.4,0.0,1.4,6.4],[35.2,0.5,2.4,4.2],[37.0,0.9,1.3,5.6],[38.2,1.6,0.9,4.6],[40.6,1.6,0.9,4.3],
+  [42.4,-0.3,-0.6,10.2],[47.8,-0.3,-0.9,10.6],[DUR,-0.3,-1.2,11.6]];
+function camAt(t) {
+  let i = 1; while (i<CAM.length-1 && t>CAM[i][0]) i++;
+  const a = CAM[i-1], b = CAM[i], k = ss(a[0],b[0],t);
+  return [lerp(a[1],b[1],k), lerp(a[2],b[2],k), lerp(a[3],b[3],k)];
+}
+
+function pose(t) {
+  const scan = t<43 ? lerp(5.6,-3.6,ss(6.6,9.0,t)) : lerp(-3.6,5.6,ss(48.6,50.8,t));
+  const solidY = (t<6.6 || t>50.8) ? 9 : scan;
+  clipSolid.constant = solidY; clipGhost.constant = -solidY;
+
+  const vac = ss(33.8,35.4,t);                     // vacuum builds
+  const lift = ss(35.6,36.8,t);                    // diaphragm pulled up
+  const release = ss(37.1,37.8,t);                 // latch lets go
+  const shut = ss(39.4,SNAP,t);                    // spring closes valve
+  diaphragm.position.y = 2.72 + 0.33*lift;
+  diaphragm.scale.y = 0.14 + 0.3*lift;
+  diaSpring.geometry.dispose(); diaSpring.geometry = coil(0.4,2.85+0.45*lift,0.4,3.45,0.2,5);
+  pin.position.y = 0.34*lift;
+  latch.position.x = 1.3 + 0.55*release; latch.position.y = 0.02 - 0.18*release;
+  lever.rotation.z = 0.3*ss(37.8,39.3,t) - 0.02;
+  const px = lerp(1.98,1.57,shut);
+  poppet.position.set(px,1.0,0.05);
+  valveSpring.geometry.dispose(); valveSpring.geometry = coil(px+0.2,1.0,3.05,1.0,0.3,6,0.05);
+  chamberMat.color.set(vac>0.5 ? 0xff5540 : 0x35d9ff);
+  chamberMat.emissive.set(vac>0.5 ? 0x7a1408 : 0x0d4b66);
+  chamberMat.opacity = 0.16 + 0.34*vac*(0.8+0.2*Math.sin(t*9));
+  const covered = ss(28.9,29.7,t);
+  holeMat.color.set(covered>0.5 ? 0xff3b30 : 0x35e6ff);
+  holeMat.emissive.copy(holeMat.color);
+  holeMat.emissiveIntensity = 0.9 + (covered>0.5 ? 0.6*Math.sin(t*10) : 0);
+
+  // petrol stream
+  const flowing = t<SNAP;
+  fuelDots.forEach((m,i) => {
+    const u = frac(i/190 + flowPhase(t));
+    const p = fuelCurve.getPointAt(u);
+    const narrow = 1 - 0.62*Math.exp(-(((p.x-0.4)/0.45)**2))*(p.y>0.3 && p.y<2 ? 1 : 0);
+    const off = (rnd(i)-0.5)*0.6*narrow;
+    m.position.set(p.x + (p.y<0.3 ? off : 0), p.y + (p.y<0.3 ? 0 : off), (rnd(i+50)-0.5)*0.3);
+    // after shut-off only the supply side stays filled
+    m.visible = flowing ? !(shut>0.6 && p.x<1.4) : p.x>1.75;
+  });
+  const level = fuelLevel(t);
+  drops.forEach((m,i) => {
+    const u = frac(i/26 + t*1.25);
+    const y = -2.8 - u*u*4.0;
+    m.position.set(-3.35+(rnd(i)-0.5)*0.55*(0.4+u), y, (rnd(i+3)-0.5)*0.3);
+    m.visible = t<SNAP-0.4 && y>level;
+  });
+  // air in the sensing tube: tip -> chamber
+  const airOn = 1-ss(28.9,29.6,t);
+  const airPhase = Math.min(t,29.3)*0.16;
+  airDots.forEach((m,i) => {
+    const u = 1-frac(i/34 + airPhase);
+    m.position.copy(senseCurve.getPointAt(u));
+    const keepTop = u < 0.55;
+    m.visible = airOn>0.5 || (keepTop && t<36 && frac(i*0.37)>vac);
+    m.scale.setScalar(1);
+  });
+  // tank
+  const bottom = -6.9;
+  const h1 = Math.max(0.02, Math.min(level,-4.05) - bottom);
+  lower.scale.y = h1; lower.position.y = bottom + h1/2;
+  const h2 = level - (-4.05);
+  upper.visible = h2>0.02; upper.scale.y = Math.max(0.02,h2); upper.position.y = -4.05 + h2/2;
+  surface.position.set(level>-4.05 ? -3.3 : -0.8, level + 0.03*Math.sin(t*5), -0.2);
+  surface.scale.x = level>-4.05 ? 1.5 : 8.2;
+}
+
+// ---------- 2D overlay ----------
+const caps = [
+  [0.15,6.23, ["Tanki full hote hi nozzle","khud kaise ruk jata hai?","Na camera, na battery,","na koi chip!"]],
+  [6.55,14.55,["Chalo iska X-ray karte hain","Andar hai ek valve,","ek diaphragm, aur nok tak","jaati ek patli si tube"]],
+  [14.85,24.25,["Step 1: Behta petrol ek","tang raaste se guzarta hai","aur wahan khichav banta hai","Yeh khichav tube se","hawa kheenchta rehta hai"]],
+  [24.55,31.91,["Step 2: Tanki bharti hai","aur petrol tube ke","chhed ko dhak leta hai","Ab hawa andar ja hi","nahi sakti!"]],
+  [32.21,41.33,["Step 3: Khichav achanak","badhta hai,","diaphragm khinchta hai,","lock khulta hai,","aur spring valve ko","band kar deti hai. KHATAK!"]],
+  [41.63,50.67,["Yani poora kamaal","sirf hawa ka hai","Khatak ke baad zabardasti","aur petrol mat bharwana","Agla X-ray kis cheez","ka karein?"]],
+];
+const cues = [];
+for (const [a,b,lines] of caps) {
+  const total = lines.reduce((s,l)=>s+l.length+6,0); let c = a+0.15;
+  for (const l of lines) { const d = (b-a-0.3)*(l.length+6)/total; cues.push([c,c+d,l]); c += d; }
+}
+const proj = (st,x,y,z=0.5) => { const p = V(x,y,z).project(camera); return [(p.x+1)/2*st.W, (1-p.y)/2*st.H]; };
+const CYAN="#48e5ff", YEL="#ffd21f", RED="#ff5244", GRN="#4dff9a", WHITE="#ffffff";
+
+function text(st,str,x,y,size,color,alpha=1,align="center",maxWidth=980,weight=800) {
+  if (alpha<=0.01) return;
+  st.drawText(str,x,y,{size,weight,color,alpha,align,baseline:"middle",maxWidth,
+    strokeColor:"rgba(2,6,10,0.92)",strokeWidth:Math.max(5,size*0.14)});
+}
+function label(st,str,wx,wy,sx,sy,color,alpha,align="center") {
+  if (alpha<=0.01) return;
+  const {ctx} = st, [px,py] = proj(st,wx,wy);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(sx, sy + (sy<py ? 34 : -34)); ctx.stroke();
+  ctx.beginPath(); ctx.arc(px,py,10,0,7); ctx.fill();
+  ctx.restore();
+  text(st,str,sx,sy,44,color,alpha,align,460);
+}
+function arrow(st,x0,y0,x1,y1,color,alpha) {
+  if (alpha<=0.01) return;
+  const {ctx} = st, a = proj(st,x0,y0,0.7), b = proj(st,x1,y1,0.7), d = Math.atan2(b[1]-a[1],b[0]-a[0]);
+  ctx.save(); ctx.globalAlpha=alpha; ctx.strokeStyle=ctx.fillStyle=color; ctx.lineWidth=14; ctx.lineCap="round";
+  ctx.shadowColor=color; ctx.shadowBlur=24;
+  ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(b[0]-Math.cos(d)*26,b[1]-Math.sin(d)*26); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(...b); ctx.lineTo(b[0]-42*Math.cos(d-0.55),b[1]-42*Math.sin(d-0.55));
+  ctx.lineTo(b[0]-42*Math.cos(d+0.55),b[1]-42*Math.sin(d+0.55)); ctx.fill(); ctx.restore();
+}
+function ring(st,wx,wy,r,color,alpha,t) {
+  if (alpha<=0.01) return;
+  const {ctx} = st, [x,y] = proj(st,wx,wy,0.4), R = r*(1+0.12*Math.sin(t*7));
+  ctx.save(); ctx.globalAlpha=alpha; ctx.strokeStyle=color; ctx.lineWidth=8; ctx.shadowColor=color; ctx.shadowBlur=30;
+  ctx.beginPath(); ctx.arc(x,y,R,0,7); ctx.stroke(); ctx.restore();
+}
+function title(st,small,big,color,alpha) {
+  text(st,small,540,250,48,WHITE,alpha);
+  text(st,big,540,345,92,color,alpha);
+}
+
+stage.start((t,st) => {
+  const {W,H,ctx} = st;
+  pose(t);
+  const [cx,cy,vw] = camAt(t);
+  camera.aspect = W/H;
+  const dist = (vw/camera.aspect/2)/Math.tan(camera.fov*Math.PI/360);
+  let sx = 0, sy = 0;
+  if (t>=SNAP && t<SNAP+0.6) { const k = (1-(t-SNAP)/0.6)*0.14; sx = Math.sin(t*91)*k; sy = Math.cos(t*77)*k; }
+  const yaw = 0.16*Math.sin(t*0.23+0.6);
+  camera.position.set(cx+sx+Math.sin(yaw)*dist, cy+sy+dist*0.06, Math.cos(yaw)*dist);
+  camera.lookAt(cx+sx,cy+sy,0);
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+
+  const bg = ctx.createRadialGradient(W/2,H*0.45,60,W/2,H*0.45,H*0.7);
+  bg.addColorStop(0,"#15314a"); bg.addColorStop(0.55,"#091421"); bg.addColorStop(1,"#020407");
+  ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle = "rgba(72,229,255,0.07)"; ctx.lineWidth = 2;
+  for (let x=0;x<=W;x+=90) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y=(t*14)%90;y<=H;y+=90) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  if (canvas.width!==W || canvas.height!==H) renderer.setSize(W,H,false);
+  renderer.render(scene,camera);
+  ctx.drawImage(canvas,0,0,W,H);
+
+  // x-ray scan line
+  const scanA = win(t,6.6,9.1,0.15) + win(t,48.6,50.8,0.15);
+  if (scanA>0.01) {
+    const [,y] = proj(st,cx,clipSolid.constant,0.8);
+    const g = ctx.createLinearGradient(0,y-90,0,y+90);
+    g.addColorStop(0,"rgba(72,229,255,0)"); g.addColorStop(0.5,`rgba(72,229,255,${0.55*scanA})`); g.addColorStop(1,"rgba(72,229,255,0)");
+    ctx.fillStyle = g; ctx.fillRect(0,y-90,W,180);
+    ctx.fillStyle = `rgba(230,253,255,${scanA})`; ctx.fillRect(0,y-3,W,6);
+  }
+  const shade = ctx.createLinearGradient(0,0,0,H);
+  shade.addColorStop(0,"rgba(1,3,6,0.92)"); shade.addColorStop(0.24,"rgba(1,3,6,0)");
+  shade.addColorStop(0.68,"rgba(1,3,6,0)"); shade.addColorStop(0.86,"rgba(1,3,6,0.9)"); shade.addColorStop(1,"rgba(1,3,6,0.95)");
+  ctx.fillStyle = shade; ctx.fillRect(0,0,W,H);
+
+  // hook + titles
+  text(st,"MONARCH 3D",540,150,34,CYAN,0.9);
+  title(st,"Tanki FULL hote hi...","KAUN ROKTA HAI?",YEL, 1-ss(6.0,6.4,t));
+  title(st,"3D X-RAY","ANDAR KYA HAI?",CYAN, win(t,6.5,14.7));
+  title(st,"STEP 1","HAWA KHINCHTI HAI",CYAN, win(t,14.8,24.45));
+  title(st,"STEP 2","CHHED BAND!",RED, win(t,24.5,32.1));
+  title(st,"STEP 3","LOCK KHULTA HAI",YEL, win(t,32.2,40.55,0.2));
+  title(st,"Mechanical jugaad","SIRF HAWA!",GRN, win(t,41.6,47.9));
+  title(st,"Agla X-ray?","COMMENT KARO",YEL, win(t,48.0,DUR+1));
+
+  // hook chips
+  const chips = [["CAMERA",4.4],["BATTERY",4.9],["CHIP",5.5]];
+  chips.forEach(([c,at],i) => {
+    const a = win(t,at,6.4,0.15), x = 200+i*340;
+    if (a>0.01) { ctx.save(); ctx.globalAlpha=0.82*a; ctx.fillStyle="#04090f"; ctx.beginPath(); ctx.roundRect(x-145,1285,290,90,45); ctx.fill(); ctx.restore(); }
+    text(st,c,x,1330,44,WHITE,a);
+    if (a>0.01) { ctx.save(); ctx.globalAlpha=a; ctx.strokeStyle=RED; ctx.lineWidth=12;
+      ctx.beginPath(); ctx.moveTo(x-120,1350); ctx.lineTo(x+120,1305); ctx.stroke(); ctx.restore(); }
+  });
+
+  // part labels
+  label(st,"VALVE",px(),1.0, 850,1340,RED, win(t,10.6,14.6));
+  label(st,"DIAPHRAGM",0.0,2.85, 290,520,GRN, win(t,11.9,14.6));
+  label(st,"SENSING TUBE",-2.3,1.3, 250,1340,CYAN, win(t,13.0,14.6));
+
+  // step 1
+  label(st,"TANG RAASTA",0.4,0.75, 300,1330,YEL, win(t,16.2,20.6));
+  label(st,"KHICHAV",0.4,1.6, 830,520,CYAN, win(t,19.0,21.2));
+  label(st,"HAWA ANDAR",-3.05,-0.6, 260,1360,CYAN, win(t,21.6,24.4));
+  arrow(st,-1.95,-2.2,-1.95,-0.6,CYAN, win(t,21.4,24.4));
+
+  // step 2
+  label(st,"CHHOTA CHHED",-2.9,-2.45, 760,520,CYAN, win(t,25.8,28.8));
+  ring(st,-2.9,-2.45,64,RED, win(t,29.2,32.1),t);
+  text(st,"HAWA BLOCK",760,520,60,RED, win(t,29.4,32.1),"center",500);
+
+  // step 3
+  label(st,"VACUUM",0.0,2.5, 270,520,RED, win(t,33.8,35.5,0.2));
+  arrow(st,-0.75,2.55,-0.75,3.45,GRN, win(t,35.6,37.0,0.2));
+  label(st,"DIAPHRAGM UPAR",0.2,3.0, 500,520,GRN, win(t,35.6,37.0,0.2));
+  label(st,"LOCK OPEN",1.6,-0.1, 720,1340,YEL, win(t,37.2,38.4,0.15));
+  label(st,"SPRING",2.6,1.3, 830,520,WHITE, win(t,38.5,40.6,0.15));
+  arrow(st,2.9,1.75,1.7,1.75,RED, win(t,39.0,40.7,0.15));
+
+  // KHATAK
+  if (t>=SNAP && t<41.6) {
+    const k = ss(SNAP,SNAP+0.14,t);
+    ctx.fillStyle = `rgba(255,255,255,${0.65*(1-ss(SNAP,SNAP+0.25,t))})`; ctx.fillRect(0,0,W,H);
+    text(st,"KHATAK!",540,400,lerp(250,180,k),YEL,1-ss(41.4,41.6,t));
+    text(st,"VALVE BAND",540,1340,76,RED,k*(1-ss(41.4,41.6,t)));
+  }
+
+  // payoff chain
+  const chain = [["Petrol ne chhed dhaka",42.0,CYAN],["Vacuum bana",43.2,RED],["Lock khula, valve band",44.4,GRN]];
+  chain.forEach(([c,at,col],i) => text(st,`${i+1}.  ${c}`,540,1230+i*84,52,col,win(t,at,47.9,0.25)));
+
+  // captions
+  const cue = cues.find(([a,b]) => t>=a && t<b);
+  if (cue) text(st,cue[2],540,1545,58,WHITE,1,"center",960);
+
+  // progress bar
+  ctx.fillStyle = "rgba(255,255,255,0.16)"; ctx.fillRect(90,1645,900,6);
+  ctx.fillStyle = CYAN; ctx.fillRect(90,1645,900*t/DUR,6);
+});
+function px() { return poppet.position.x; }
+</script>
+</body>
+</html>
