@@ -176,7 +176,8 @@ EOF
   # --skip-po leaves po/ and runtime-po/ without Makefile.in.in, which
   # configure still wants.  The gnulib-po template works for them.
   mkdir -p po runtime-po
-  cp -f gnulib-po/Makefile.in.in po/Makefile.in.in runtime-po/Makefile.in.in
+  cp -f gnulib-po/Makefile.in.in po/Makefile.in.in
+  cp -f gnulib-po/Makefile.in.in runtime-po/Makefile.in.in
   ./configure --prefix="$prefix" --quiet
   # Full build: src/bison needs generated lib headers.  po/doc
   # targets fail without gettext/makeinfo -- harmless with -k.
